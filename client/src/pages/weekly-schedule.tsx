@@ -16,17 +16,17 @@ const CELL_COLORS: { label: string; value: string; bg: string; text: string }[] 
   { label: "Nincs", value: "", bg: "", text: "" },
   { label: "Zold", value: "green", bg: "bg-emerald-100 dark:bg-emerald-900/40", text: "text-emerald-900 dark:text-emerald-100" },
   { label: "Kek", value: "blue", bg: "bg-blue-100 dark:bg-blue-900/40", text: "text-blue-900 dark:text-blue-100" },
-  { label: "Sarga", value: "yellow", bg: "bg-amber-100 dark:bg-amber-900/40", text: "text-amber-900 dark:text-amber-100" },
+  { label: "Citromsarga", value: "yellow", bg: "bg-yellow-100 dark:bg-yellow-900/40", text: "text-yellow-900 dark:text-yellow-100" },
+  { label: "Narancssarga", value: "orange", bg: "bg-orange-100 dark:bg-orange-900/40", text: "text-orange-900 dark:text-orange-100" },
   { label: "Piros", value: "red", bg: "bg-red-100 dark:bg-red-900/40", text: "text-red-900 dark:text-red-100" },
   { label: "Lila", value: "purple", bg: "bg-purple-100 dark:bg-purple-900/40", text: "text-purple-900 dark:text-purple-100" },
-  { label: "Narancs", value: "orange", bg: "bg-orange-100 dark:bg-orange-900/40", text: "text-orange-900 dark:text-orange-100" },
   { label: "Szurke", value: "gray", bg: "bg-gray-200 dark:bg-gray-700/60", text: "text-gray-900 dark:text-gray-100" },
 ];
 
 const DOT_COLORS: Record<string, string> = {
   green: "bg-emerald-500",
   blue: "bg-blue-500",
-  yellow: "bg-amber-500",
+  yellow: "bg-yellow-400",
   red: "bg-red-500",
   purple: "bg-purple-500",
   orange: "bg-orange-500",
