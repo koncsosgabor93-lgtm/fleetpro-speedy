@@ -389,11 +389,11 @@ export default function WeeklySchedulePage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="overflow-x-auto border-2 border-border rounded-lg shadow-sm">
+        <div className="overflow-auto border-2 border-border rounded-lg shadow-sm max-h-[calc(100vh-140px)]">
           <table className="w-full border-collapse text-sm" data-testid="table-weekly-schedule">
-            <thead>
+            <thead className="sticky top-0 z-30">
               <tr>
-                <th className="sticky left-0 z-20 bg-foreground/10 dark:bg-foreground/15 px-2 py-2.5 text-left font-bold border-b-2 border-r-2 border-border min-w-[150px] text-foreground">
+                <th className="sticky left-0 z-40 bg-foreground/10 dark:bg-foreground/15 px-2 py-2.5 text-left font-bold border-b-2 border-r-2 border-border min-w-[150px] text-foreground">
                   Rendszam / Info
                 </th>
                 {(() => {
