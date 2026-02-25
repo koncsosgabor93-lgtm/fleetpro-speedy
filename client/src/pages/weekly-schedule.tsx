@@ -565,11 +565,11 @@ export default function WeeklySchedulePage() {
                                     onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "freightPrice", e.target.value)}
                                     className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
                                   />
-                                  <Input
+                                  <Textarea
                                     placeholder="Megj."
                                     value={row.notes}
                                     onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "notes", e.target.value)}
-                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
+                                    className="text-[10px] leading-tight min-h-[32px] h-[32px] max-h-[60px] px-1 py-0.5 border-0 bg-transparent focus-visible:ring-1 resize-y"
                                   />
                                   <Select
                                     value={row.driverName || "__empty__"}
