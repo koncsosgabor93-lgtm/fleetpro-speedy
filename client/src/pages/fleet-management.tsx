@@ -5,7 +5,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Trash2, Truck, Users, Pencil } from "lucide-react";
+import { Plus, Trash2, Truck, Users, Pencil, Wallet } from "lucide-react";
+import { Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -235,6 +236,11 @@ export default function FleetManagementPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      <Link href={`/drivers/${driver.id}`}>
+                        <Button size="icon" variant="ghost" title="Fizetes összesito" data-testid={`button-driver-wages-${driver.id}`}>
+                          <Wallet className="w-4 h-4" />
+                        </Button>
+                      </Link>
                       <Button size="icon" variant="ghost" onClick={() => openDriverDialog(driver)} data-testid={`button-edit-driver-${driver.id}`}>
                         <Pencil className="w-4 h-4" />
                       </Button>

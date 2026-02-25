@@ -30,6 +30,7 @@ export const drivers = pgTable("drivers", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   employeeId: text("employee_id"),
+  washPrice: integer("wash_price").notNull().default(6000),
   active: boolean("active").notNull().default(true),
 });
 
@@ -47,6 +48,8 @@ export const weeklySchedules = pgTable("weekly_schedules", {
   notes: text("notes"),
   sentNumber: text("sent_number"),
   cellColor: text("cell_color"),
+  driverWage: integer("driver_wage"),
+  washCount: integer("wash_count"),
   isVacation: boolean("is_vacation").default(false),
   isSick: boolean("is_sick").default(false),
 });

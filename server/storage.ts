@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import {
   users, trucks, drivers, weeklySchedules, tripLogs, partsInventory,
   activityLogs, navInvoices, navInvoiceItems,
@@ -47,6 +47,8 @@ export interface IStorage {
 
   getActivityLogs(limit?: number): Promise<ActivityLog[]>;
   createActivityLog(log: InsertActivityLog): Promise<ActivityLog>;
+
+  getDriverWages(driverId: number, year: number, month: number): Promise<any[]>;
 
   getNavInvoices(): Promise<NavInvoice[]>;
   getNavInvoice(id: number): Promise<NavInvoice | undefined>;
@@ -190,6 +192,35 @@ export class DatabaseStorage implements IStorage {
   async createActivityLog(log: InsertActivityLog) {
     const [created] = await db.insert(activityLogs).values(log).returning();
     return created;
+  }
+
+  async getDriverWages(driverId: number, year: number, month: number) {
+    const driver = await this.getDriver(driverId);
+    if (!driver) return [];
+    const driverName = driver.name;
+
+    const firstDay = new Date(year, month - 1, 1);
+    const lastDay = new Date(year, month, 0);
+    function getISOWeek(d: Date) {
+      const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+      date.setUTCDate(date.getUTCDate() + 4 - (date.getUTCDay() || 7));
+      const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+      return Math.ceil(((date.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
+    }
+    const startWeek = getISOWeek(firstDay);
+    const endWeek = getISOWeek(lastDay);
+
+    const results = await db.select().from(weeklySchedules)
+      .where(and(
+        eq(weeklySchedules.year, year),
+        eq(weeklySchedules.driverName, driverName),
+      ));
+
+    return results.filter(s => {
+      const w = s.weekNumber;
+      if (startWeek <= endWeek) return w >= startWeek && w <= endWeek;
+      return w >= startWeek || w <= endWeek;
+    });
   }
 
   async getNavInvoices() {

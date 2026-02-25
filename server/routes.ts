@@ -79,6 +79,14 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  app.get("/api/drivers/:id/wages", requireAuth, async (req, res) => {
+    const driverId = Number(req.params.id);
+    const year = req.query.year ? Number(req.query.year) : new Date().getFullYear();
+    const month = req.query.month ? Number(req.query.month) : (new Date().getMonth() + 1);
+    const wages = await storage.getDriverWages(driverId, year, month);
+    res.json(wages);
+  });
+
   app.get("/api/weekly-schedules", requireAuth, async (req, res) => {
     const year = Number(req.query.year);
     const week = Number(req.query.week);

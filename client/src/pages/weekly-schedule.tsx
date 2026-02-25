@@ -73,6 +73,8 @@ interface RowEntry {
   notes: string;
   sentNumber: string;
   cellColor: string;
+  driverWage: string;
+  washCount: string;
   isVacation: boolean;
   isSick: boolean;
   existingId?: number;
@@ -90,6 +92,8 @@ function emptyRow(rowIndex: number): RowEntry {
     notes: "",
     sentNumber: "",
     cellColor: "",
+    driverWage: "",
+    washCount: "",
     isVacation: false,
     isSick: false,
     isNew: true,
@@ -156,6 +160,8 @@ export default function WeeklySchedulePage() {
       notes: s.notes || "",
       sentNumber: s.sentNumber || "",
       cellColor: (s as any).cellColor || "",
+      driverWage: s.driverWage ? String(s.driverWage) : "",
+      washCount: s.washCount ? String(s.washCount) : "",
       isVacation: s.isVacation || false,
       isSick: s.isSick || false,
       existingId: s.id,
@@ -218,6 +224,8 @@ export default function WeeklySchedulePage() {
             notes: row.notes || null,
             sentNumber: row.sentNumber || null,
             cellColor: row.cellColor || null,
+            driverWage: row.driverWage ? Number(row.driverWage) : null,
+            washCount: row.washCount ? Number(row.washCount) : null,
             isVacation: row.isVacation,
             isSick: row.isSick,
           });
@@ -588,6 +596,24 @@ export default function WeeklySchedulePage() {
                                       ))}
                                     </SelectContent>
                                   </Select>
+                                  <div className="flex gap-0.5">
+                                    <Input
+                                      placeholder="Fizetes"
+                                      type="number"
+                                      value={row.driverWage}
+                                      onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverWage", e.target.value)}
+                                      className="h-5 text-[10px] px-1 border-0 bg-transparent focus-visible:ring-1 w-[55%]"
+                                      data-testid={`input-wage-${truck.id}-${dayIdx}-${rIdx}`}
+                                    />
+                                    <Input
+                                      placeholder="Mosas"
+                                      type="number"
+                                      value={row.washCount}
+                                      onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "washCount", e.target.value)}
+                                      className="h-5 text-[10px] px-1 border-0 bg-transparent focus-visible:ring-1 w-[45%]"
+                                      data-testid={`input-wash-${truck.id}-${dayIdx}-${rIdx}`}
+                                    />
+                                  </div>
                                 </div>
                               );
                             })}

@@ -15,6 +15,7 @@ import NavInvoicesPage from "@/pages/nav-invoices";
 import ActivityLogPage from "@/pages/activity-log";
 import FleetManagementPage from "@/pages/fleet-management";
 import UserManagementPage from "@/pages/user-management";
+import DriverDetailPage from "@/pages/driver-detail";
 import NotFound from "@/pages/not-found";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -28,6 +29,7 @@ function Router() {
       <Route path="/invoices" component={NavInvoicesPage} />
       <Route path="/activity" component={ActivityLogPage} />
       <Route path="/fleet" component={FleetManagementPage} />
+      <Route path="/drivers/:id" component={DriverDetailPage} />
       <Route path="/users" component={UserManagementPage} />
       <Route component={NotFound} />
     </Switch>
