@@ -71,7 +71,13 @@ export default function FleetManagementPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trucks"] });
       setTruckDialogOpen(false);
+      setEditingTruck(null);
+      setTruckForm({ licensePlate: "", trailerPlate: "", ownWeight: "", totalWeight: "", lPer100km: "" });
       toast({ title: editingTruck ? "Kamion modositva" : "Kamion hozzaadva" });
+    },
+    onError: (error: Error) => {
+      const msg = error.message?.includes("unique") ? "Ez a rendszam mar letezik!" : "Hiba tortent a mentes soran";
+      toast({ title: msg, variant: "destructive" });
     },
   });
 
@@ -87,7 +93,12 @@ export default function FleetManagementPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/drivers"] });
       setDriverDialogOpen(false);
+      setEditingDriver(null);
+      setDriverForm({ name: "", employeeId: "" });
       toast({ title: editingDriver ? "Sofor modositva" : "Sofor hozzaadva" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Hiba tortent a mentes soran", variant: "destructive" });
     },
   });
 
@@ -133,7 +144,10 @@ export default function FleetManagementPage() {
             <Button onClick={() => openTruckDialog()} data-testid="button-add-truck"><Plus className="w-4 h-4 mr-1" /> Uj kamion</Button>
           </div>
 
-          <Dialog open={truckDialogOpen} onOpenChange={setTruckDialogOpen}>
+          <Dialog open={truckDialogOpen} onOpenChange={(open) => {
+              setTruckDialogOpen(open);
+              if (!open) { setEditingTruck(null); setTruckForm({ licensePlate: "", trailerPlate: "", ownWeight: "", totalWeight: "", lPer100km: "" }); }
+            }}>
             <DialogContent>
               <DialogHeader><DialogTitle>{editingTruck ? "Kamion szerkesztese" : "Uj kamion hozzaadasa"}</DialogTitle></DialogHeader>
               <div className="space-y-3">
@@ -190,7 +204,10 @@ export default function FleetManagementPage() {
             <Button onClick={() => openDriverDialog()} data-testid="button-add-driver"><Plus className="w-4 h-4 mr-1" /> Uj sofor</Button>
           </div>
 
-          <Dialog open={driverDialogOpen} onOpenChange={setDriverDialogOpen}>
+          <Dialog open={driverDialogOpen} onOpenChange={(open) => {
+              setDriverDialogOpen(open);
+              if (!open) { setEditingDriver(null); setDriverForm({ name: "", employeeId: "" }); }
+            }}>
             <DialogContent>
               <DialogHeader><DialogTitle>{editingDriver ? "Sofor szerkesztese" : "Uj sofor hozzaadasa"}</DialogTitle></DialogHeader>
               <div className="space-y-3">
