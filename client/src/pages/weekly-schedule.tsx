@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Save, Plus, X, CalendarDays, Maximize2, Minimize2, Palette } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Save, Plus, X, CalendarDays, Maximize2, Minimize2, Palette, Eye, EyeOff } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
@@ -108,6 +108,7 @@ export default function WeeklySchedulePage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [truckNotes, setTruckNotes] = useState<Record<number, string>>({});
   const [colorPicker, setColorPicker] = useState<string | null>(null);
+  const [showWageFields, setShowWageFields] = useState(false);
   const { toast } = useToast();
 
   const { data: trucks, isLoading: trucksLoading } = useQuery<Truck[]>({ queryKey: ["/api/trucks"] });
@@ -373,6 +374,16 @@ export default function WeeklySchedulePage() {
           <Button
             size="icon"
             variant="outline"
+            onClick={() => setShowWageFields((v) => !v)}
+            data-testid="button-toggle-wages"
+            title={showWageFields ? "Fizetes/Mosas elrejtese" : "Fizetes/Mosas megjelentese"}
+            className="h-8 w-8"
+          >
+            {showWageFields ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
             onClick={() => setIsFullscreen((f) => !f)}
             data-testid="button-fullscreen"
             title={isFullscreen ? "Kilépés (Esc)" : "Teljes képernyő"}
@@ -607,24 +618,26 @@ export default function WeeklySchedulePage() {
                                       ))}
                                     </SelectContent>
                                   </Select>
-                                  <div className="flex gap-0.5">
-                                    <Input
-                                      placeholder="Fizetes"
-                                      type="number"
-                                      value={row.driverWage}
-                                      onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverWage", e.target.value)}
-                                      className="h-5 text-[10px] px-1 border-0 bg-transparent focus-visible:ring-1 w-[55%]"
-                                      data-testid={`input-wage-${truck.id}-${dayIdx}-${rIdx}`}
-                                    />
-                                    <Input
-                                      placeholder="Mosas"
-                                      type="number"
-                                      value={row.washCount}
-                                      onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "washCount", e.target.value)}
-                                      className="h-5 text-[10px] px-1 border-0 bg-transparent focus-visible:ring-1 w-[45%]"
-                                      data-testid={`input-wash-${truck.id}-${dayIdx}-${rIdx}`}
-                                    />
-                                  </div>
+                                  {showWageFields && (
+                                    <div className="flex gap-0.5">
+                                      <Input
+                                        placeholder="Fizetes"
+                                        type="number"
+                                        value={row.driverWage}
+                                        onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverWage", e.target.value)}
+                                        className="h-5 text-[10px] px-1 border-0 bg-transparent focus-visible:ring-1 w-[55%]"
+                                        data-testid={`input-wage-${truck.id}-${dayIdx}-${rIdx}`}
+                                      />
+                                      <Input
+                                        placeholder="Mosas"
+                                        type="number"
+                                        value={row.washCount}
+                                        onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "washCount", e.target.value)}
+                                        className="h-5 text-[10px] px-1 border-0 bg-transparent focus-visible:ring-1 w-[45%]"
+                                        data-testid={`input-wash-${truck.id}-${dayIdx}-${rIdx}`}
+                                      />
+                                    </div>
+                                  )}
                                 </div>
                               );
                             })}
