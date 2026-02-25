@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 
 const navItems = [
   { title: "Iranyitopult", url: "/", icon: LayoutDashboard },
-  { title: "Heti Beosztasok", url: "/weekly", icon: CalendarDays },
+  { title: "Heti Utem", url: "/weekly", icon: CalendarDays },
   { title: "Menetlevelek", url: "/trip-logs", icon: FileText },
   { title: "Alkatreszek", url: "/parts", icon: Wrench },
   { title: "NAV Szamlak", url: "/invoices", icon: Receipt },

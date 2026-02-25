@@ -228,44 +228,46 @@ export default function WeeklySchedulePage() {
   const activeTrucks = trucks?.filter((t) => t.active) || [];
 
   const containerClasses = isFullscreen
-    ? "fixed inset-0 z-50 bg-background overflow-auto p-4 space-y-3"
+    ? "fixed inset-0 z-50 bg-background overflow-auto p-3 space-y-2"
     : "p-4 space-y-4";
 
   return (
     <div className={containerClasses}>
-      <div className="flex items-center justify-between gap-2 flex-wrap">
+      <div className="flex items-center justify-between gap-2 flex-wrap bg-card border border-border rounded-lg px-4 py-2 shadow-sm">
         <div className="flex items-center gap-3">
+          <CalendarDays className="w-5 h-5 text-primary" />
           <div>
-            <h1 className={`font-bold ${isFullscreen ? "text-xl" : "text-2xl"}`} data-testid="text-weekly-title">
-              Heti Beosztasok
+            <h1 className={`font-extrabold tracking-tight ${isFullscreen ? "text-lg" : "text-xl"}`} data-testid="text-weekly-title">
+              Heti Utem
             </h1>
             {!isFullscreen && (
-              <p className="text-muted-foreground text-sm">Kamionok heti fuvar beosztasa</p>
+              <p className="text-muted-foreground text-xs">Kamionok heti fuvar beosztasa</p>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button size="icon" variant="outline" onClick={prevWeek} data-testid="button-prev-week">
+        <div className="flex items-center gap-1.5">
+          <Button size="icon" variant="outline" onClick={prevWeek} data-testid="button-prev-week" className="h-8 w-8">
             <ChevronLeft className="w-4 h-4" />
           </Button>
-          <div className="flex items-center gap-1 px-3 py-1 rounded-md bg-muted text-sm font-medium">
-            <CalendarDays className="w-4 h-4" />
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-primary/10 text-primary text-sm font-bold border border-primary/20">
             <span>{year}. / {week}. het</span>
           </div>
-          <Button size="icon" variant="outline" onClick={nextWeek} data-testid="button-next-week">
+          <Button size="icon" variant="outline" onClick={nextWeek} data-testid="button-next-week" className="h-8 w-8">
             <ChevronRight className="w-4 h-4" />
           </Button>
+          <div className="w-px h-6 bg-border mx-1" />
           <Button
             size="icon"
             variant="outline"
             onClick={() => setIsFullscreen((f) => !f)}
             data-testid="button-fullscreen"
             title={isFullscreen ? "Kilépés (Esc)" : "Teljes képernyő"}
+            className="h-8 w-8"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </Button>
           {hasChanges && (
-            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} data-testid="button-save-schedule">
+            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} data-testid="button-save-schedule" size="sm">
               <Save className="w-4 h-4 mr-1" />
               {saveMutation.isPending ? "Mentes..." : "Mentes"}
             </Button>
@@ -285,15 +287,15 @@ export default function WeeklySchedulePage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="overflow-x-auto border border-border rounded-lg">
+        <div className="overflow-x-auto border-2 border-border rounded-lg shadow-sm">
           <table className="w-full border-collapse text-sm" data-testid="table-weekly-schedule">
             <thead>
               <tr>
-                <th className="sticky left-0 z-20 bg-muted px-2 py-2 text-left font-semibold border-b border-r border-border min-w-[140px]">
+                <th className="sticky left-0 z-20 bg-foreground/10 dark:bg-foreground/15 px-2 py-2.5 text-left font-bold border-b-2 border-r-2 border-border min-w-[150px] text-foreground">
                   Rendszam / Info
                 </th>
                 {DAYS.map((day, i) => (
-                  <th key={i} className="px-2 py-2 text-center font-semibold border-b border-r border-border min-w-[170px] bg-muted last:border-r-0">
+                  <th key={i} className="px-2 py-2.5 text-center font-bold border-b-2 border-r border-border min-w-[170px] bg-foreground/10 dark:bg-foreground/15 text-foreground last:border-r-0">
                     {day}
                   </th>
                 ))}
@@ -302,10 +304,11 @@ export default function WeeklySchedulePage() {
             <tbody>
               {activeTrucks.map((truck, truckIdx) => {
                 const noteVal = truckNotes[truck.id] !== undefined ? truckNotes[truck.id] : (truck as any).weeklyNotes || "";
+                const isOdd = truckIdx % 2 !== 0;
                 return (
-                  <tr key={truck.id} className={truckIdx % 2 === 0 ? "" : "bg-muted/30"}>
-                    <td className="sticky left-0 z-10 bg-card px-2 py-2 border-b border-r border-border align-top min-w-[140px]">
-                      <div className={`font-mono font-extrabold text-base tracking-wide ${truckIdx % 2 !== 0 ? "bg-muted/30" : "bg-card"}`}>
+                  <tr key={truck.id} className={isOdd ? "bg-muted/40" : ""}>
+                    <td className={`sticky left-0 z-10 px-2 py-2 border-b border-r-2 border-border align-top min-w-[150px] ${isOdd ? "bg-muted/60" : "bg-card"}`}>
+                      <div className="font-mono font-extrabold text-base tracking-wide text-foreground">
                         {truck.licensePlate}
                       </div>
                       {truck.trailerPlate && (
@@ -315,7 +318,7 @@ export default function WeeklySchedulePage() {
                         placeholder="Megjegyzes..."
                         value={noteVal}
                         onChange={(e) => setTruckNotes((prev) => ({ ...prev, [truck.id]: e.target.value }))}
-                        className="mt-1 text-[11px] min-h-[40px] max-h-[80px] px-1.5 py-1 resize-y border-dashed"
+                        className="mt-1.5 text-[11px] min-h-[40px] max-h-[80px] px-1.5 py-1 resize-y border-dashed bg-background/50"
                         data-testid={`textarea-truck-notes-${truck.id}`}
                       />
                     </td>
@@ -428,9 +431,9 @@ export default function WeeklySchedulePage() {
       )}
 
       {!isFullscreen && (
-        <div className="text-xs text-muted-foreground flex items-center gap-1">
-          <CalendarDays className="w-3 h-3" />
-          <span>A mentes utan a bejegyzesek automatikusan szinkronizalodnak a Menetlevelek oldalra. Teljes kepernyo: jobbra fent ikon vagy Esc a kilepeshez.</span>
+        <div className="text-xs text-muted-foreground flex items-center gap-1.5 bg-muted/50 rounded-md px-3 py-1.5">
+          <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+          <span>Mentes utan automatikus szinkron a Menetlevelekhez. Teljes kepernyo: jobbra fent ikon vagy Esc.</span>
         </div>
       )}
     </div>
