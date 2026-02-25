@@ -21,6 +21,7 @@ export const trucks = pgTable("trucks", {
   fuelMultiplier: numeric("fuel_multiplier"),
   performanceMultiplier: numeric("performance_multiplier"),
   lPer100km: numeric("l_per_100km"),
+  weeklyNotes: text("weekly_notes"),
   active: boolean("active").notNull().default(true),
 });
 

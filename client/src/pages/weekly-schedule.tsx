@@ -1,10 +1,11 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChevronLeft, ChevronRight, Save, Plus, X, CalendarDays } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { ChevronLeft, ChevronRight, Save, Plus, X, CalendarDays, Maximize2, Minimize2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import type { Truck, WeeklySchedule } from "@shared/schema";
@@ -54,6 +55,8 @@ export default function WeeklySchedulePage() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [week, setWeek] = useState(getWeekNumber(now));
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [truckNotes, setTruckNotes] = useState<Record<number, string>>({});
   const { toast } = useToast();
 
   const { data: trucks, isLoading: trucksLoading } = useQuery<Truck[]>({ queryKey: ["/api/trucks"] });
@@ -63,6 +66,14 @@ export default function WeeklySchedulePage() {
 
   const [localEdits, setLocalEdits] = useState<Record<string, RowEntry[]>>({});
   const [deletedIds, setDeletedIds] = useState<number[]>([]);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isFullscreen) setIsFullscreen(false);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, [isFullscreen]);
 
   const cellKey = (truckId: number, day: number) => `${truckId}-${day}`;
 
@@ -151,13 +162,21 @@ export default function WeeklySchedulePage() {
           });
         }
       }
+      const notesUpdates = Object.entries(truckNotes).filter(([, v]) => v !== undefined);
+      if (notesUpdates.length > 0) {
+        for (const [truckIdStr, note] of notesUpdates) {
+          await apiRequest("PATCH", `/api/trucks/${truckIdStr}`, { weeklyNotes: note });
+        }
+      }
       await apiRequest("POST", "/api/weekly-schedules/batch", { items, deleteIds: deletedIds });
     },
     onSuccess: () => {
       setLocalEdits({});
       setDeletedIds([]);
+      setTruckNotes({});
       queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("/api/weekly-schedules") });
       queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("/api/trip-logs") });
+      queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("/api/trucks") });
       toast({ title: "Mentve", description: "A heti beosztás mentve és szinkronizálva a menetlevelekhez." });
     },
   });
@@ -166,21 +185,33 @@ export default function WeeklySchedulePage() {
     if (week === 1) { setYear((y) => y - 1); setWeek(52); } else setWeek((w) => w - 1);
     setLocalEdits({});
     setDeletedIds([]);
+    setTruckNotes({});
   };
   const nextWeek = () => {
     if (week >= 52) { setYear((y) => y + 1); setWeek(1); } else setWeek((w) => w + 1);
     setLocalEdits({});
     setDeletedIds([]);
+    setTruckNotes({});
   };
 
   const activeTrucks = trucks?.filter((t) => t.active) || [];
 
+  const containerClasses = isFullscreen
+    ? "fixed inset-0 z-50 bg-background overflow-auto p-4 space-y-3"
+    : "p-4 space-y-4";
+
   return (
-    <div className="p-4 space-y-4">
+    <div className={containerClasses}>
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold" data-testid="text-weekly-title">Heti Beosztasok</h1>
-          <p className="text-muted-foreground text-sm">Kamionok heti fuvar beosztasa - tobb fuvar is felvihet naponta</p>
+        <div className="flex items-center gap-3">
+          <div>
+            <h1 className={`font-bold ${isFullscreen ? "text-xl" : "text-2xl"}`} data-testid="text-weekly-title">
+              Heti Beosztasok
+            </h1>
+            {!isFullscreen && (
+              <p className="text-muted-foreground text-sm">Kamionok heti fuvar beosztasa</p>
+            )}
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button size="icon" variant="outline" onClick={prevWeek} data-testid="button-prev-week">
@@ -192,6 +223,15 @@ export default function WeeklySchedulePage() {
           </div>
           <Button size="icon" variant="outline" onClick={nextWeek} data-testid="button-next-week">
             <ChevronRight className="w-4 h-4" />
+          </Button>
+          <Button
+            size="icon"
+            variant="outline"
+            onClick={() => setIsFullscreen((f) => !f)}
+            data-testid="button-fullscreen"
+            title={isFullscreen ? "Kilépés (Esc)" : "Teljes képernyő"}
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </Button>
           {hasChanges && (
             <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} data-testid="button-save-schedule">
@@ -214,107 +254,120 @@ export default function WeeklySchedulePage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto border border-border rounded-lg">
           <table className="w-full border-collapse text-sm" data-testid="table-weekly-schedule">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 bg-muted px-3 py-2 text-left font-semibold border border-border min-w-[110px]">
-                  Rendszam
+                <th className="sticky left-0 z-20 bg-muted px-2 py-2 text-left font-semibold border-b border-r border-border min-w-[140px]">
+                  Rendszam / Info
                 </th>
                 {DAYS.map((day, i) => (
-                  <th key={i} className="px-2 py-2 text-center font-semibold border border-border min-w-[180px] bg-muted">
+                  <th key={i} className="px-2 py-2 text-center font-semibold border-b border-r border-border min-w-[170px] bg-muted last:border-r-0">
                     {day}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {activeTrucks.map((truck) => (
-                <tr key={truck.id}>
-                  <td className="sticky left-0 z-10 bg-card px-3 py-2 border border-border font-mono font-semibold text-sm align-top">
-                    <div>{truck.licensePlate}</div>
-                    {truck.trailerPlate && (
-                      <div className="text-xs text-muted-foreground">{truck.trailerPlate}</div>
-                    )}
-                  </td>
-                  {DAYS.map((_, dayIdx) => {
-                    const rows = getRows(truck.id, dayIdx);
-                    const anyDirty = rows.some((r) => r.dirty || (r.isNew && (r.driverName || r.destination)));
-                    return (
-                      <td
-                        key={dayIdx}
-                        className={`px-1 py-1 border border-border align-top ${anyDirty ? "bg-primary/5" : "bg-card"}`}
-                      >
-                        <div className="space-y-1">
-                          {rows.map((row, rIdx) => (
-                            <div
-                              key={rIdx}
-                              className={`space-y-0.5 relative group/row ${rIdx > 0 ? "pt-1 border-t border-dashed border-border" : ""} ${row.isVacation ? "bg-amber-50 dark:bg-amber-950/20 rounded" : ""} ${row.isSick ? "bg-red-50 dark:bg-red-950/20 rounded" : ""}`}
-                            >
-                              {rows.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => removeRow(truck.id, dayIdx, rIdx)}
-                                  className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-[8px] opacity-0 group-hover/row:opacity-100 transition-opacity z-10"
-                                  data-testid={`button-remove-row-${truck.id}-${dayIdx}-${rIdx}`}
-                                >
-                                  <X className="w-2.5 h-2.5" />
-                                </button>
-                              )}
-                              <Input
-                                placeholder="Sofor"
-                                value={row.driverName}
-                                onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverName", e.target.value)}
-                                className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
-                                data-testid={`input-driver-${truck.id}-${dayIdx}-${rIdx}`}
-                              />
-                              <Input
-                                placeholder="Cel / Megrendelo"
-                                value={row.destination}
-                                onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "destination", e.target.value)}
-                                className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 font-medium"
-                                data-testid={`input-dest-${truck.id}-${dayIdx}-${rIdx}`}
-                              />
-                              <div className="flex gap-0.5">
+              {activeTrucks.map((truck, truckIdx) => {
+                const noteVal = truckNotes[truck.id] !== undefined ? truckNotes[truck.id] : (truck as any).weeklyNotes || "";
+                return (
+                  <tr key={truck.id} className={truckIdx % 2 === 0 ? "" : "bg-muted/30"}>
+                    <td className="sticky left-0 z-10 bg-card px-2 py-2 border-b border-r border-border align-top min-w-[140px]">
+                      <div className={`font-mono font-bold text-sm ${truckIdx % 2 !== 0 ? "bg-muted/30" : "bg-card"}`}>
+                        {truck.licensePlate}
+                      </div>
+                      {truck.trailerPlate && (
+                        <div className="text-[11px] text-muted-foreground font-mono">{truck.trailerPlate}</div>
+                      )}
+                      <Textarea
+                        placeholder="Megjegyzes..."
+                        value={noteVal}
+                        onChange={(e) => setTruckNotes((prev) => ({ ...prev, [truck.id]: e.target.value }))}
+                        className="mt-1 text-[11px] min-h-[40px] max-h-[80px] px-1.5 py-1 resize-y border-dashed"
+                        data-testid={`textarea-truck-notes-${truck.id}`}
+                      />
+                    </td>
+                    {DAYS.map((_, dayIdx) => {
+                      const rows = getRows(truck.id, dayIdx);
+                      const anyDirty = rows.some((r) => r.dirty || (r.isNew && (r.driverName || r.destination)));
+                      return (
+                        <td
+                          key={dayIdx}
+                          className={`px-1 py-1 border-b border-r border-border align-top last:border-r-0 ${anyDirty ? "bg-primary/5" : ""}`}
+                        >
+                          <div className="space-y-1">
+                            {rows.map((row, rIdx) => (
+                              <div
+                                key={rIdx}
+                                className={`space-y-0.5 relative group/row ${rIdx > 0 ? "pt-1 border-t border-dashed border-border" : ""} ${row.isVacation ? "bg-amber-50 dark:bg-amber-950/20 rounded" : ""} ${row.isSick ? "bg-red-50 dark:bg-red-950/20 rounded" : ""}`}
+                              >
+                                {rows.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => removeRow(truck.id, dayIdx, rIdx)}
+                                    className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-[8px] opacity-0 group-hover/row:opacity-100 transition-opacity z-10"
+                                    data-testid={`button-remove-row-${truck.id}-${dayIdx}-${rIdx}`}
+                                  >
+                                    <X className="w-2.5 h-2.5" />
+                                  </button>
+                                )}
                                 <Input
-                                  placeholder="Ar"
-                                  value={row.freightPrice}
-                                  onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "freightPrice", e.target.value)}
-                                  className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 w-16"
+                                  placeholder="Sofor"
+                                  value={row.driverName}
+                                  onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverName", e.target.value)}
+                                  className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
+                                  data-testid={`input-driver-${truck.id}-${dayIdx}-${rIdx}`}
                                 />
                                 <Input
-                                  placeholder="Megj."
-                                  value={row.notes}
-                                  onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "notes", e.target.value)}
-                                  className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 flex-1"
+                                  placeholder="Cel / Megrendelo"
+                                  value={row.destination}
+                                  onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "destination", e.target.value)}
+                                  className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 font-medium"
+                                  data-testid={`input-dest-${truck.id}-${dayIdx}-${rIdx}`}
                                 />
+                                <div className="flex gap-0.5">
+                                  <Input
+                                    placeholder="Ar"
+                                    value={row.freightPrice}
+                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "freightPrice", e.target.value)}
+                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 w-16"
+                                  />
+                                  <Input
+                                    placeholder="Megj."
+                                    value={row.notes}
+                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "notes", e.target.value)}
+                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 flex-1"
+                                  />
+                                </div>
                               </div>
-                            </div>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() => addRow(truck.id, dayIdx)}
-                            className="w-full flex items-center justify-center gap-1 py-0.5 text-[10px] text-muted-foreground rounded hover:bg-muted/60 transition-colors"
-                            data-testid={`button-add-row-${truck.id}-${dayIdx}`}
-                          >
-                            <Plus className="w-3 h-3" />
-                            <span>Fuvar</span>
-                          </button>
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+                            ))}
+                            <button
+                              type="button"
+                              onClick={() => addRow(truck.id, dayIdx)}
+                              className="w-full flex items-center justify-center gap-1 py-0.5 text-[10px] text-muted-foreground rounded hover:bg-muted/60 transition-colors"
+                              data-testid={`button-add-row-${truck.id}-${dayIdx}`}
+                            >
+                              <Plus className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      <div className="text-xs text-muted-foreground flex items-center gap-1">
-        <CalendarDays className="w-3 h-3" />
-        <span>A mentes utan a bejegyzesek automatikusan szinkronizalodnak a Menetlevelek oldalra rendszam szerint.</span>
-      </div>
+      {!isFullscreen && (
+        <div className="text-xs text-muted-foreground flex items-center gap-1">
+          <CalendarDays className="w-3 h-3" />
+          <span>A mentes utan a bejegyzesek automatikusan szinkronizalodnak a Menetlevelek oldalra. Teljes kepernyo: jobbra fent ikon vagy Esc a kilepeshez.</span>
+        </div>
+      )}
     </div>
   );
 }
