@@ -36,6 +36,7 @@ export interface IStorage {
 
   getTripLogs(truckId: number, year: number, month: number): Promise<TripLog[]>;
   upsertTripLog(log: InsertTripLog): Promise<TripLog>;
+  syncTripLogFromSchedule(scheduleId: number, log: InsertTripLog): Promise<TripLog>;
   updateTripLog(id: number, data: Partial<InsertTripLog>): Promise<TripLog | undefined>;
   deleteTripLog(id: number): Promise<void>;
 
@@ -139,6 +140,24 @@ export class DatabaseStorage implements IStorage {
   }
   async upsertTripLog(log: InsertTripLog) {
     const [created] = await db.insert(tripLogs).values(log).returning();
+    return created;
+  }
+  async syncTripLogFromSchedule(scheduleId: number, log: InsertTripLog) {
+    const existing = await db.select().from(tripLogs).where(eq(tripLogs.scheduleId, scheduleId)).limit(1);
+    if (existing.length > 0) {
+      const [updated] = await db.update(tripLogs).set({
+        location: log.location,
+        driverName: log.driverName,
+        freightCharge: log.freightCharge,
+        notes: log.notes,
+        day: log.day,
+        month: log.month,
+        year: log.year,
+        truckId: log.truckId,
+      }).where(eq(tripLogs.id, existing[0].id)).returning();
+      return updated;
+    }
+    const [created] = await db.insert(tripLogs).values({ ...log, scheduleId }).returning();
     return created;
   }
   async updateTripLog(id: number, data: Partial<InsertTripLog>) {

@@ -118,7 +118,7 @@ export async function registerRoutes(
       const month = dateOfEntry.getMonth() + 1;
       const day = dateOfEntry.getDate();
 
-      await storage.upsertTripLog({
+      await storage.syncTripLogFromSchedule(schedule.id, {
         truckId: schedule.truckId,
         year: schedule.year,
         month,

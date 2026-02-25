@@ -54,6 +54,7 @@ export const tripLogs = pgTable("trip_logs", {
   year: integer("year").notNull(),
   month: integer("month").notNull(),
   day: integer("day").notNull(),
+  scheduleId: integer("schedule_id"),
   tripSheetNumber: text("trip_sheet_number"),
   cmrNumber: text("cmr_number"),
   km: integer("km"),
