@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Save, Plus, X, CalendarDays, Maximize2, Minimize2, Palette } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import type { Truck, WeeklySchedule } from "@shared/schema";
+import type { Truck, Driver, WeeklySchedule } from "@shared/schema";
 
 const DAYS = ["Hetfo", "Kedd", "Szerda", "Csutortok", "Pentek", "Szombat", "Vasarnap"];
 
@@ -106,6 +107,8 @@ export default function WeeklySchedulePage() {
   const { toast } = useToast();
 
   const { data: trucks, isLoading: trucksLoading } = useQuery<Truck[]>({ queryKey: ["/api/trucks"] });
+  const { data: drivers } = useQuery<Driver[]>({ queryKey: ["/api/drivers"] });
+  const activeDrivers = (drivers || []).filter((d) => d.active);
   const { data: schedules, isLoading: schedulesLoading } = useQuery<WeeklySchedule[]>({
     queryKey: [`/api/weekly-schedules?year=${year}&week=${week}`],
   });
@@ -459,13 +462,23 @@ export default function WeeklySchedulePage() {
                                     onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "notes", e.target.value)}
                                     className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
                                   />
-                                  <Input
-                                    placeholder="Sofor"
-                                    value={row.driverName}
-                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverName", e.target.value)}
-                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 text-muted-foreground"
-                                    data-testid={`input-driver-${truck.id}-${dayIdx}-${rIdx}`}
-                                  />
+                                  <Select
+                                    value={row.driverName || "__empty__"}
+                                    onValueChange={(v) => updateRow(truck.id, dayIdx, rIdx, "driverName", v === "__empty__" ? "" : v)}
+                                  >
+                                    <SelectTrigger
+                                      className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 text-muted-foreground"
+                                      data-testid={`select-driver-${truck.id}-${dayIdx}-${rIdx}`}
+                                    >
+                                      <SelectValue placeholder="Sofor" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="__empty__">— Nincs —</SelectItem>
+                                      {activeDrivers.map((d) => (
+                                        <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
                                 </div>
                               );
                             })}
