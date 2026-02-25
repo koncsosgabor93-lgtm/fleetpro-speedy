@@ -441,33 +441,31 @@ export default function WeeklySchedulePage() {
                                     </div>
                                   )}
                                   <Input
-                                    placeholder="Sofor"
-                                    value={row.driverName}
-                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverName", e.target.value)}
-                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
-                                    data-testid={`input-driver-${truck.id}-${dayIdx}-${rIdx}`}
-                                  />
-                                  <Input
-                                    placeholder="Cel / Megrendelo"
+                                    placeholder="Fuvarfeladat"
                                     value={row.destination}
                                     onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "destination", e.target.value)}
                                     className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 font-medium"
                                     data-testid={`input-dest-${truck.id}-${dayIdx}-${rIdx}`}
                                   />
-                                  <div className="flex gap-0.5">
-                                    <Input
-                                      placeholder="Ar"
-                                      value={row.freightPrice}
-                                      onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "freightPrice", e.target.value)}
-                                      className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 w-16"
-                                    />
-                                    <Input
-                                      placeholder="Megj."
-                                      value={row.notes}
-                                      onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "notes", e.target.value)}
-                                      className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 flex-1"
-                                    />
-                                  </div>
+                                  <Input
+                                    placeholder="Ar"
+                                    value={row.freightPrice}
+                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "freightPrice", e.target.value)}
+                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
+                                  />
+                                  <Input
+                                    placeholder="Megj."
+                                    value={row.notes}
+                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "notes", e.target.value)}
+                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
+                                  />
+                                  <Input
+                                    placeholder="Sofor"
+                                    value={row.driverName}
+                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverName", e.target.value)}
+                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 text-muted-foreground"
+                                    data-testid={`input-driver-${truck.id}-${dayIdx}-${rIdx}`}
+                                  />
                                 </div>
                               );
                             })}
