@@ -45,6 +45,7 @@ export const weeklySchedules = pgTable("weekly_schedules", {
   currency: text("currency").default("EUR"),
   notes: text("notes"),
   sentNumber: text("sent_number"),
+  cellColor: text("cell_color"),
   isVacation: boolean("is_vacation").default(false),
   isSick: boolean("is_sick").default(false),
 });

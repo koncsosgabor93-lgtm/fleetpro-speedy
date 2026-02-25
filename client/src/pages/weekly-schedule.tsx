@@ -5,12 +5,38 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ChevronLeft, ChevronRight, Save, Plus, X, CalendarDays, Maximize2, Minimize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Save, Plus, X, CalendarDays, Maximize2, Minimize2, Palette } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import type { Truck, WeeklySchedule } from "@shared/schema";
 
 const DAYS = ["Hetfo", "Kedd", "Szerda", "Csutortok", "Pentek", "Szombat", "Vasarnap"];
+
+const CELL_COLORS: { label: string; value: string; bg: string; text: string }[] = [
+  { label: "Nincs", value: "", bg: "", text: "" },
+  { label: "Zold", value: "green", bg: "bg-emerald-100 dark:bg-emerald-900/40", text: "text-emerald-900 dark:text-emerald-100" },
+  { label: "Kek", value: "blue", bg: "bg-blue-100 dark:bg-blue-900/40", text: "text-blue-900 dark:text-blue-100" },
+  { label: "Sarga", value: "yellow", bg: "bg-amber-100 dark:bg-amber-900/40", text: "text-amber-900 dark:text-amber-100" },
+  { label: "Piros", value: "red", bg: "bg-red-100 dark:bg-red-900/40", text: "text-red-900 dark:text-red-100" },
+  { label: "Lila", value: "purple", bg: "bg-purple-100 dark:bg-purple-900/40", text: "text-purple-900 dark:text-purple-100" },
+  { label: "Narancs", value: "orange", bg: "bg-orange-100 dark:bg-orange-900/40", text: "text-orange-900 dark:text-orange-100" },
+  { label: "Szurke", value: "gray", bg: "bg-gray-200 dark:bg-gray-700/60", text: "text-gray-900 dark:text-gray-100" },
+];
+
+const DOT_COLORS: Record<string, string> = {
+  green: "bg-emerald-500",
+  blue: "bg-blue-500",
+  yellow: "bg-amber-500",
+  red: "bg-red-500",
+  purple: "bg-purple-500",
+  orange: "bg-orange-500",
+  gray: "bg-gray-500",
+};
+
+function getColorClasses(color: string): { bg: string; text: string } {
+  const c = CELL_COLORS.find((cc) => cc.value === color);
+  return c ? { bg: c.bg, text: c.text } : { bg: "", text: "" };
+}
 
 function getWeekNumber(d: Date): number {
   const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -28,6 +54,7 @@ interface RowEntry {
   currency: string;
   notes: string;
   sentNumber: string;
+  cellColor: string;
   isVacation: boolean;
   isSick: boolean;
   existingId?: number;
@@ -44,6 +71,7 @@ function emptyRow(rowIndex: number): RowEntry {
     currency: "EUR",
     notes: "",
     sentNumber: "",
+    cellColor: "",
     isVacation: false,
     isSick: false,
     isNew: true,
@@ -57,6 +85,7 @@ export default function WeeklySchedulePage() {
   const [week, setWeek] = useState(getWeekNumber(now));
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [truckNotes, setTruckNotes] = useState<Record<number, string>>({});
+  const [colorPicker, setColorPicker] = useState<string | null>(null);
   const { toast } = useToast();
 
   const { data: trucks, isLoading: trucksLoading } = useQuery<Truck[]>({ queryKey: ["/api/trucks"] });
@@ -97,6 +126,7 @@ export default function WeeklySchedulePage() {
       currency: s.currency || "EUR",
       notes: s.notes || "",
       sentNumber: s.sentNumber || "",
+      cellColor: (s as any).cellColor || "",
       isVacation: s.isVacation || false,
       isSick: s.isSick || false,
       existingId: s.id,
@@ -143,7 +173,7 @@ export default function WeeklySchedulePage() {
         const [truckId, dayOfWeek] = key.split("-").map(Number);
         for (const row of rows) {
           if (!row.dirty && !row.isNew) continue;
-          if (!row.driverName && !row.destination && !row.notes && !row.freightPrice) continue;
+          if (!row.driverName && !row.destination && !row.notes && !row.freightPrice && !row.cellColor) continue;
           items.push({
             existingId: row.existingId || undefined,
             year,
@@ -157,6 +187,7 @@ export default function WeeklySchedulePage() {
             currency: row.currency || "EUR",
             notes: row.notes || null,
             sentNumber: row.sentNumber || null,
+            cellColor: row.cellColor || null,
             isVacation: row.isVacation,
             isSick: row.isSick,
           });
@@ -297,51 +328,85 @@ export default function WeeklySchedulePage() {
                           className={`px-1 py-1 border-b border-r border-border align-top last:border-r-0 ${anyDirty ? "bg-primary/5" : ""}`}
                         >
                           <div className="space-y-1">
-                            {rows.map((row, rIdx) => (
-                              <div
-                                key={rIdx}
-                                className={`space-y-0.5 relative group/row ${rIdx > 0 ? "pt-1 border-t border-dashed border-border" : ""} ${row.isVacation ? "bg-amber-50 dark:bg-amber-950/20 rounded" : ""} ${row.isSick ? "bg-red-50 dark:bg-red-950/20 rounded" : ""}`}
-                              >
-                                {rows.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => removeRow(truck.id, dayIdx, rIdx)}
-                                    className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center text-[8px] opacity-0 group-hover/row:opacity-100 transition-opacity z-10"
-                                    data-testid={`button-remove-row-${truck.id}-${dayIdx}-${rIdx}`}
-                                  >
-                                    <X className="w-2.5 h-2.5" />
-                                  </button>
-                                )}
-                                <Input
-                                  placeholder="Sofor"
-                                  value={row.driverName}
-                                  onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverName", e.target.value)}
-                                  className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
-                                  data-testid={`input-driver-${truck.id}-${dayIdx}-${rIdx}`}
-                                />
-                                <Input
-                                  placeholder="Cel / Megrendelo"
-                                  value={row.destination}
-                                  onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "destination", e.target.value)}
-                                  className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 font-medium"
-                                  data-testid={`input-dest-${truck.id}-${dayIdx}-${rIdx}`}
-                                />
-                                <div className="flex gap-0.5">
+                            {rows.map((row, rIdx) => {
+                              const cc = getColorClasses(row.cellColor);
+                              const pickerKey = `${truck.id}-${dayIdx}-${rIdx}`;
+                              const showPicker = colorPicker === pickerKey;
+                              return (
+                                <div
+                                  key={rIdx}
+                                  className={`space-y-0.5 relative group/row rounded px-0.5 py-0.5 ${rIdx > 0 ? "mt-0.5 border-t border-dashed border-border" : ""} ${cc.bg} ${cc.text}`}
+                                >
+                                  <div className="absolute top-0 right-0 flex gap-0.5 opacity-0 group-hover/row:opacity-100 transition-opacity z-10">
+                                    <button
+                                      type="button"
+                                      onClick={() => setColorPicker(showPicker ? null : pickerKey)}
+                                      className="w-4 h-4 rounded-full bg-muted border border-border flex items-center justify-center"
+                                      data-testid={`button-color-${truck.id}-${dayIdx}-${rIdx}`}
+                                    >
+                                      <Palette className="w-2.5 h-2.5" />
+                                    </button>
+                                    {rows.length > 1 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => removeRow(truck.id, dayIdx, rIdx)}
+                                        className="w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+                                        data-testid={`button-remove-row-${truck.id}-${dayIdx}-${rIdx}`}
+                                      >
+                                        <X className="w-2.5 h-2.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                  {showPicker && (
+                                    <div className="absolute top-5 right-0 z-30 bg-popover border border-border rounded-lg shadow-lg p-1.5 flex gap-1 flex-wrap w-[120px]">
+                                      {CELL_COLORS.map((c) => (
+                                        <button
+                                          key={c.value}
+                                          type="button"
+                                          onClick={() => {
+                                            updateRow(truck.id, dayIdx, rIdx, "cellColor", c.value);
+                                            setColorPicker(null);
+                                          }}
+                                          className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-transform hover:scale-110 ${row.cellColor === c.value ? "border-foreground" : "border-transparent"} ${c.value ? DOT_COLORS[c.value] : "bg-card border-border"}`}
+                                          title={c.label}
+                                          data-testid={`button-color-pick-${c.value || "none"}-${truck.id}-${dayIdx}-${rIdx}`}
+                                        >
+                                          {!c.value && <X className="w-3 h-3 text-muted-foreground" />}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
                                   <Input
-                                    placeholder="Ar"
-                                    value={row.freightPrice}
-                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "freightPrice", e.target.value)}
-                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 w-16"
+                                    placeholder="Sofor"
+                                    value={row.driverName}
+                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "driverName", e.target.value)}
+                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1"
+                                    data-testid={`input-driver-${truck.id}-${dayIdx}-${rIdx}`}
                                   />
                                   <Input
-                                    placeholder="Megj."
-                                    value={row.notes}
-                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "notes", e.target.value)}
-                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 flex-1"
+                                    placeholder="Cel / Megrendelo"
+                                    value={row.destination}
+                                    onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "destination", e.target.value)}
+                                    className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 font-medium"
+                                    data-testid={`input-dest-${truck.id}-${dayIdx}-${rIdx}`}
                                   />
+                                  <div className="flex gap-0.5">
+                                    <Input
+                                      placeholder="Ar"
+                                      value={row.freightPrice}
+                                      onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "freightPrice", e.target.value)}
+                                      className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 w-16"
+                                    />
+                                    <Input
+                                      placeholder="Megj."
+                                      value={row.notes}
+                                      onChange={(e) => updateRow(truck.id, dayIdx, rIdx, "notes", e.target.value)}
+                                      className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 flex-1"
+                                    />
+                                  </div>
                                 </div>
-                              </div>
-                            ))}
+                              );
+                            })}
                             <button
                               type="button"
                               onClick={() => addRow(truck.id, dayIdx)}
