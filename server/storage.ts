@@ -131,6 +131,7 @@ export class DatabaseStorage implements IStorage {
     return updated;
   }
   async deleteWeeklySchedule(id: number) {
+    await db.delete(tripLogs).where(eq(tripLogs.scheduleId, id));
     await db.delete(weeklySchedules).where(eq(weeklySchedules.id, id));
   }
 

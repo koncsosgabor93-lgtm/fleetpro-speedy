@@ -516,16 +516,15 @@ export default function WeeklySchedulePage() {
                                     >
                                       <Palette className="w-2.5 h-2.5" />
                                     </button>
-                                    {rows.length > 1 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => removeRow(truck.id, dayIdx, rIdx)}
-                                        className="w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
-                                        data-testid={`button-remove-row-${truck.id}-${dayIdx}-${rIdx}`}
-                                      >
-                                        <X className="w-2.5 h-2.5" />
-                                      </button>
-                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => removeRow(truck.id, dayIdx, rIdx)}
+                                      className="w-4 h-4 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+                                      data-testid={`button-remove-row-${truck.id}-${dayIdx}-${rIdx}`}
+                                      title="Fuvar torlese"
+                                    >
+                                      <X className="w-2.5 h-2.5" />
+                                    </button>
                                   </div>
                                   {showPicker && (
                                     <div className="absolute top-5 right-0 z-30 bg-popover border border-border rounded-lg shadow-lg p-1.5 flex gap-1 flex-wrap w-[120px]">

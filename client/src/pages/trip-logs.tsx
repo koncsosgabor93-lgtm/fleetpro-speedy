@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, FileText, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { Plus, Trash2, FileText, ChevronLeft, ChevronRight, Pencil, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -28,7 +28,18 @@ export default function TripLogsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingLog, setEditingLog] = useState<TripLog | null>(null);
   const [form, setForm] = useState(emptyLog);
+  const [sortCol, setSortCol] = useState<string>("day");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const { toast } = useToast();
+
+  const toggleSort = (col: string) => {
+    if (sortCol === col) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortCol(col);
+      setSortDir("asc");
+    }
+  };
 
   const { data: trucks } = useQuery<Truck[]>({ queryKey: ["/api/trucks"] });
   const truckId = selectedTruckId ? Number(selectedTruckId) : (trucks?.[0]?.id || 0);
@@ -217,13 +228,47 @@ export default function TripLogsPage() {
           <table className="w-full border-collapse text-sm" data-testid="table-trip-logs">
             <thead>
               <tr className="bg-muted">
-                {["Nap", "ML sz.", "CMR", "KM", "Helyseg", "Fuvardij", "Tank.", "Tank.km", "Sofor", "Mosas", "Egyeb", "Utdij", "Megj.", ""].map((h, i) => (
-                  <th key={i} className="px-2 py-2 text-left font-semibold border border-border whitespace-nowrap text-xs">{h}</th>
+                {[
+                  { label: "Nap", key: "day" },
+                  { label: "ML sz.", key: "tripSheetNumber" },
+                  { label: "CMR", key: "cmrNumber" },
+                  { label: "KM", key: "km" },
+                  { label: "Helyseg", key: "location" },
+                  { label: "Fuvardij", key: "freightCharge" },
+                  { label: "Tank.", key: "refuelAmount" },
+                  { label: "Tank.km", key: "refuelKm" },
+                  { label: "Sofor", key: "driverName" },
+                  { label: "Mosas", key: "washCost" },
+                  { label: "Egyeb", key: "otherCost" },
+                  { label: "Utdij", key: "roadToll" },
+                  { label: "Megj.", key: "notes" },
+                  { label: "", key: "" },
+                ].map((h, i) => (
+                  <th
+                    key={i}
+                    className={`px-2 py-2 text-left font-semibold border border-border whitespace-nowrap text-xs ${h.key ? "cursor-pointer hover:bg-muted/80 select-none" : ""}`}
+                    onClick={() => h.key && toggleSort(h.key)}
+                  >
+                    <span className="inline-flex items-center gap-1">
+                      {h.label}
+                      {h.key && sortCol === h.key && (
+                        sortDir === "asc" ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
+                      )}
+                    </span>
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {logs && logs.length > 0 ? logs.sort((a, b) => a.day - b.day).map((log) => (
+              {logs && logs.length > 0 ? [...logs].sort((a, b) => {
+                const valA = (a as any)[sortCol];
+                const valB = (b as any)[sortCol];
+                if (valA == null && valB == null) return 0;
+                if (valA == null) return 1;
+                if (valB == null) return -1;
+                const cmp = typeof valA === "string" ? valA.localeCompare(valB) : valA - valB;
+                return sortDir === "asc" ? cmp : -cmp;
+              }).map((log) => (
                 <tr key={log.id} className="group hover:bg-muted/30" data-testid={`row-triplog-${log.id}`}>
                   <td className="px-2 py-1.5 border border-border font-medium">{log.day}</td>
                   <td className="px-2 py-1.5 border border-border">{log.tripSheetNumber}</td>
