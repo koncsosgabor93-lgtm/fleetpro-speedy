@@ -5,17 +5,20 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Wrench } from "lucide-react";
+import { Plus, Trash2, Wrench, Pencil } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import type { Truck, PartsInventory } from "@shared/schema";
 
+const emptyPart = { partName: "", kmReading: "", warranty: "", usageDesc: "", netPrice: "" };
+
 export default function PartsInventoryPage() {
   const [selectedTruckId, setSelectedTruckId] = useState<string>("");
-  const [addOpen, setAddOpen] = useState(false);
-  const [newPart, setNewPart] = useState({ partName: "", kmReading: "", warranty: "", usageDesc: "", netPrice: "" });
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingPart, setEditingPart] = useState<PartsInventory | null>(null);
+  const [form, setForm] = useState(emptyPart);
   const { toast } = useToast();
 
   const { data: trucks } = useQuery<Truck[]>({ queryKey: ["/api/trucks"] });
@@ -26,22 +29,43 @@ export default function PartsInventoryPage() {
     enabled: truckId > 0,
   });
 
-  const addMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/parts", {
-        truckId,
-        partName: newPart.partName,
-        kmReading: newPart.kmReading ? Number(newPart.kmReading) : null,
-        warranty: newPart.warranty || null,
-        usageDesc: newPart.usageDesc || null,
-        netPrice: newPart.netPrice ? Number(newPart.netPrice) : null,
+  const openDialog = (part?: PartsInventory) => {
+    if (part) {
+      setEditingPart(part);
+      setForm({
+        partName: part.partName,
+        kmReading: part.kmReading ? String(part.kmReading) : "",
+        warranty: part.warranty || "",
+        usageDesc: part.usageDesc || "",
+        netPrice: part.netPrice ? String(part.netPrice) : "",
       });
+    } else {
+      setEditingPart(null);
+      setForm(emptyPart);
+    }
+    setDialogOpen(true);
+  };
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const body = {
+        truckId,
+        partName: form.partName,
+        kmReading: form.kmReading ? Number(form.kmReading) : null,
+        warranty: form.warranty || null,
+        usageDesc: form.usageDesc || null,
+        netPrice: form.netPrice ? Number(form.netPrice) : null,
+      };
+      if (editingPart) {
+        await apiRequest("PATCH", `/api/parts/${editingPart.id}`, body);
+      } else {
+        await apiRequest("POST", "/api/parts", body);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith("/api/parts") });
-      setAddOpen(false);
-      setNewPart({ partName: "", kmReading: "", warranty: "", usageDesc: "", netPrice: "" });
-      toast({ title: "Alkatresz hozzaadva" });
+      setDialogOpen(false);
+      toast({ title: editingPart ? "Alkatresz modositva" : "Alkatresz hozzaadva" });
     },
   });
 
@@ -74,28 +98,29 @@ export default function PartsInventoryPage() {
               ))}
             </SelectContent>
           </Select>
-          <Dialog open={addOpen} onOpenChange={setAddOpen}>
-            <DialogTrigger asChild>
-              <Button data-testid="button-add-part" disabled={!truckId}>
-                <Plus className="w-4 h-4 mr-1" /> Uj alkatresz
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader><DialogTitle>Uj alkatresz hozzaadasa</DialogTitle></DialogHeader>
-              <div className="space-y-3">
-                <div><Label>Alkatresz neve</Label><Input data-testid="input-part-name" value={newPart.partName} onChange={e => setNewPart({...newPart, partName: e.target.value})} /></div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div><Label>KM allas</Label><Input type="number" value={newPart.kmReading} onChange={e => setNewPart({...newPart, kmReading: e.target.value})} /></div>
-                  <div><Label>Netto ar (Ft)</Label><Input type="number" value={newPart.netPrice} onChange={e => setNewPart({...newPart, netPrice: e.target.value})} /></div>
-                </div>
-                <div><Label>Garancia</Label><Input value={newPart.warranty} onChange={e => setNewPart({...newPart, warranty: e.target.value})} /></div>
-                <div><Label>Felhasznalás</Label><Input value={newPart.usageDesc} onChange={e => setNewPart({...newPart, usageDesc: e.target.value})} /></div>
-              </div>
-              <Button onClick={() => addMutation.mutate()} disabled={addMutation.isPending || !newPart.partName} data-testid="button-save-part" className="mt-2">Mentes</Button>
-            </DialogContent>
-          </Dialog>
+          <Button onClick={() => openDialog()} data-testid="button-add-part" disabled={!truckId}>
+            <Plus className="w-4 h-4 mr-1" /> Uj alkatresz
+          </Button>
         </div>
       </div>
+
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editingPart ? "Alkatresz szerkesztese" : "Uj alkatresz hozzaadasa"}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div><Label>Alkatresz neve</Label><Input data-testid="input-part-name" value={form.partName} onChange={e => setForm({...form, partName: e.target.value})} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>KM allas</Label><Input type="number" value={form.kmReading} onChange={e => setForm({...form, kmReading: e.target.value})} /></div>
+              <div><Label>Netto ar (Ft)</Label><Input type="number" value={form.netPrice} onChange={e => setForm({...form, netPrice: e.target.value})} /></div>
+            </div>
+            <div><Label>Garancia</Label><Input value={form.warranty} onChange={e => setForm({...form, warranty: e.target.value})} /></div>
+            <div><Label>Felhasznalás</Label><Input value={form.usageDesc} onChange={e => setForm({...form, usageDesc: e.target.value})} /></div>
+          </div>
+          <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !form.partName} data-testid="button-save-part" className="mt-2">
+            {saveMutation.isPending ? "Mentes..." : "Mentes"}
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       {selectedTruck && (
         <Card>
@@ -125,7 +150,7 @@ export default function PartsInventoryPage() {
             </thead>
             <tbody>
               {parts && parts.length > 0 ? parts.map((part) => (
-                <tr key={part.id} data-testid={`row-part-${part.id}`}>
+                <tr key={part.id} className="hover:bg-muted/30" data-testid={`row-part-${part.id}`}>
                   <td className="px-3 py-2 border border-border">{part.dateAdded ? new Date(part.dateAdded).toLocaleDateString("hu-HU") : "-"}</td>
                   <td className="px-3 py-2 border border-border font-medium">{part.partName}</td>
                   <td className="px-3 py-2 border border-border text-right">{part.kmReading?.toLocaleString("hu-HU")}</td>
@@ -133,9 +158,14 @@ export default function PartsInventoryPage() {
                   <td className="px-3 py-2 border border-border">{part.usageDesc}</td>
                   <td className="px-3 py-2 border border-border text-right font-medium">{part.netPrice?.toLocaleString("hu-HU")} Ft</td>
                   <td className="px-1 py-2 border border-border">
-                    <Button size="icon" variant="ghost" onClick={() => deleteMutation.mutate(part.id)} data-testid={`button-delete-part-${part.id}`}>
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
+                    <div className="flex items-center gap-0.5">
+                      <Button size="icon" variant="ghost" onClick={() => openDialog(part)} data-testid={`button-edit-part-${part.id}`} className="h-7 w-7">
+                        <Pencil className="w-3 h-3" />
+                      </Button>
+                      <Button size="icon" variant="ghost" onClick={() => deleteMutation.mutate(part.id)} data-testid={`button-delete-part-${part.id}`} className="h-7 w-7">
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               )) : (

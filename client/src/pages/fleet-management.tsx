@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Trash2, Truck, Users, Edit } from "lucide-react";
+import { Plus, Trash2, Truck, Users, Pencil } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -15,41 +15,79 @@ import type { Truck as TruckType, Driver } from "@shared/schema";
 
 export default function FleetManagementPage() {
   const { toast } = useToast();
-  const [addTruckOpen, setAddTruckOpen] = useState(false);
-  const [addDriverOpen, setAddDriverOpen] = useState(false);
-  const [newTruck, setNewTruck] = useState({ licensePlate: "", trailerPlate: "", ownWeight: "", totalWeight: "", lPer100km: "" });
-  const [newDriver, setNewDriver] = useState({ name: "", employeeId: "" });
+  const [truckDialogOpen, setTruckDialogOpen] = useState(false);
+  const [driverDialogOpen, setDriverDialogOpen] = useState(false);
+  const [editingTruck, setEditingTruck] = useState<TruckType | null>(null);
+  const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
+  const [truckForm, setTruckForm] = useState({ licensePlate: "", trailerPlate: "", ownWeight: "", totalWeight: "", lPer100km: "" });
+  const [driverForm, setDriverForm] = useState({ name: "", employeeId: "" });
 
   const { data: trucks, isLoading: trucksLoading } = useQuery<TruckType[]>({ queryKey: ["/api/trucks"] });
   const { data: drivers, isLoading: driversLoading } = useQuery<Driver[]>({ queryKey: ["/api/drivers"] });
 
-  const addTruckMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/trucks", {
-        licensePlate: newTruck.licensePlate,
-        trailerPlate: newTruck.trailerPlate || null,
-        ownWeight: newTruck.ownWeight ? Number(newTruck.ownWeight) : null,
-        totalWeight: newTruck.totalWeight ? Number(newTruck.totalWeight) : null,
-        lPer100km: newTruck.lPer100km || null,
+  const openTruckDialog = (truck?: TruckType) => {
+    if (truck) {
+      setEditingTruck(truck);
+      setTruckForm({
+        licensePlate: truck.licensePlate,
+        trailerPlate: truck.trailerPlate || "",
+        ownWeight: truck.ownWeight ? String(truck.ownWeight) : "",
+        totalWeight: truck.totalWeight ? String(truck.totalWeight) : "",
+        lPer100km: truck.lPer100km || "",
       });
+    } else {
+      setEditingTruck(null);
+      setTruckForm({ licensePlate: "", trailerPlate: "", ownWeight: "", totalWeight: "", lPer100km: "" });
+    }
+    setTruckDialogOpen(true);
+  };
+
+  const openDriverDialog = (driver?: Driver) => {
+    if (driver) {
+      setEditingDriver(driver);
+      setDriverForm({ name: driver.name, employeeId: driver.employeeId || "" });
+    } else {
+      setEditingDriver(null);
+      setDriverForm({ name: "", employeeId: "" });
+    }
+    setDriverDialogOpen(true);
+  };
+
+  const saveTruckMutation = useMutation({
+    mutationFn: async () => {
+      const body = {
+        licensePlate: truckForm.licensePlate,
+        trailerPlate: truckForm.trailerPlate || null,
+        ownWeight: truckForm.ownWeight ? Number(truckForm.ownWeight) : null,
+        totalWeight: truckForm.totalWeight ? Number(truckForm.totalWeight) : null,
+        lPer100km: truckForm.lPer100km || null,
+      };
+      if (editingTruck) {
+        await apiRequest("PATCH", `/api/trucks/${editingTruck.id}`, body);
+      } else {
+        await apiRequest("POST", "/api/trucks", body);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trucks"] });
-      setAddTruckOpen(false);
-      setNewTruck({ licensePlate: "", trailerPlate: "", ownWeight: "", totalWeight: "", lPer100km: "" });
-      toast({ title: "Kamion hozzaadva" });
+      setTruckDialogOpen(false);
+      toast({ title: editingTruck ? "Kamion modositva" : "Kamion hozzaadva" });
     },
   });
 
-  const addDriverMutation = useMutation({
+  const saveDriverMutation = useMutation({
     mutationFn: async () => {
-      await apiRequest("POST", "/api/drivers", { name: newDriver.name, employeeId: newDriver.employeeId || null });
+      const body = { name: driverForm.name, employeeId: driverForm.employeeId || null };
+      if (editingDriver) {
+        await apiRequest("PATCH", `/api/drivers/${editingDriver.id}`, body);
+      } else {
+        await apiRequest("POST", "/api/drivers", body);
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/drivers"] });
-      setAddDriverOpen(false);
-      setNewDriver({ name: "", employeeId: "" });
-      toast({ title: "Sofor hozzaadva" });
+      setDriverDialogOpen(false);
+      toast({ title: editingDriver ? "Sofor modositva" : "Sofor hozzaadva" });
     },
   });
 
@@ -92,25 +130,26 @@ export default function FleetManagementPage() {
 
         <TabsContent value="trucks" className="space-y-3 mt-4">
           <div className="flex justify-end">
-            <Dialog open={addTruckOpen} onOpenChange={setAddTruckOpen}>
-              <DialogTrigger asChild>
-                <Button data-testid="button-add-truck"><Plus className="w-4 h-4 mr-1" /> Uj kamion</Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader><DialogTitle>Uj kamion hozzaadasa</DialogTitle></DialogHeader>
-                <div className="space-y-3">
-                  <div><Label>Rendszam</Label><Input value={newTruck.licensePlate} onChange={e => setNewTruck({...newTruck, licensePlate: e.target.value})} data-testid="input-truck-plate" /></div>
-                  <div><Label>Potkocsi rendszam</Label><Input value={newTruck.trailerPlate} onChange={e => setNewTruck({...newTruck, trailerPlate: e.target.value})} /></div>
-                  <div className="grid grid-cols-3 gap-3">
-                    <div><Label>Sajat tomeg (kg)</Label><Input type="number" value={newTruck.ownWeight} onChange={e => setNewTruck({...newTruck, ownWeight: e.target.value})} /></div>
-                    <div><Label>Ossz tomeg (kg)</Label><Input type="number" value={newTruck.totalWeight} onChange={e => setNewTruck({...newTruck, totalWeight: e.target.value})} /></div>
-                    <div><Label>L/100km</Label><Input value={newTruck.lPer100km} onChange={e => setNewTruck({...newTruck, lPer100km: e.target.value})} /></div>
-                  </div>
-                </div>
-                <Button onClick={() => addTruckMutation.mutate()} disabled={addTruckMutation.isPending || !newTruck.licensePlate} className="mt-2" data-testid="button-save-truck">Mentes</Button>
-              </DialogContent>
-            </Dialog>
+            <Button onClick={() => openTruckDialog()} data-testid="button-add-truck"><Plus className="w-4 h-4 mr-1" /> Uj kamion</Button>
           </div>
+
+          <Dialog open={truckDialogOpen} onOpenChange={setTruckDialogOpen}>
+            <DialogContent>
+              <DialogHeader><DialogTitle>{editingTruck ? "Kamion szerkesztese" : "Uj kamion hozzaadasa"}</DialogTitle></DialogHeader>
+              <div className="space-y-3">
+                <div><Label>Rendszam</Label><Input value={truckForm.licensePlate} onChange={e => setTruckForm({...truckForm, licensePlate: e.target.value})} data-testid="input-truck-plate" /></div>
+                <div><Label>Potkocsi rendszam</Label><Input value={truckForm.trailerPlate} onChange={e => setTruckForm({...truckForm, trailerPlate: e.target.value})} /></div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div><Label>Sajat tomeg (kg)</Label><Input type="number" value={truckForm.ownWeight} onChange={e => setTruckForm({...truckForm, ownWeight: e.target.value})} /></div>
+                  <div><Label>Ossz tomeg (kg)</Label><Input type="number" value={truckForm.totalWeight} onChange={e => setTruckForm({...truckForm, totalWeight: e.target.value})} /></div>
+                  <div><Label>L/100km</Label><Input value={truckForm.lPer100km} onChange={e => setTruckForm({...truckForm, lPer100km: e.target.value})} /></div>
+                </div>
+              </div>
+              <Button onClick={() => saveTruckMutation.mutate()} disabled={saveTruckMutation.isPending || !truckForm.licensePlate} className="mt-2" data-testid="button-save-truck">
+                {saveTruckMutation.isPending ? "Mentes..." : "Mentes"}
+              </Button>
+            </DialogContent>
+          </Dialog>
 
           {trucksLoading ? (
             <div className="space-y-2">{[1,2,3].map(i => <Skeleton key={i} className="h-16 w-full" />)}</div>
@@ -131,6 +170,9 @@ export default function FleetManagementPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      <Button size="icon" variant="ghost" onClick={() => openTruckDialog(truck)} data-testid={`button-edit-truck-${truck.id}`}>
+                        <Pencil className="w-4 h-4" />
+                      </Button>
                       <Switch checked={truck.active} onCheckedChange={(c) => toggleTruckMutation.mutate({ id: truck.id, active: c })} />
                       <Button size="icon" variant="ghost" onClick={() => deleteTruckMutation.mutate(truck.id)}>
                         <Trash2 className="w-4 h-4" />
@@ -145,20 +187,21 @@ export default function FleetManagementPage() {
 
         <TabsContent value="drivers" className="space-y-3 mt-4">
           <div className="flex justify-end">
-            <Dialog open={addDriverOpen} onOpenChange={setAddDriverOpen}>
-              <DialogTrigger asChild>
-                <Button data-testid="button-add-driver"><Plus className="w-4 h-4 mr-1" /> Uj sofor</Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader><DialogTitle>Uj sofor hozzaadasa</DialogTitle></DialogHeader>
-                <div className="space-y-3">
-                  <div><Label>Nev</Label><Input value={newDriver.name} onChange={e => setNewDriver({...newDriver, name: e.target.value})} data-testid="input-driver-name" /></div>
-                  <div><Label>Alkalmazotti szam</Label><Input value={newDriver.employeeId} onChange={e => setNewDriver({...newDriver, employeeId: e.target.value})} /></div>
-                </div>
-                <Button onClick={() => addDriverMutation.mutate()} disabled={addDriverMutation.isPending || !newDriver.name} className="mt-2" data-testid="button-save-driver">Mentes</Button>
-              </DialogContent>
-            </Dialog>
+            <Button onClick={() => openDriverDialog()} data-testid="button-add-driver"><Plus className="w-4 h-4 mr-1" /> Uj sofor</Button>
           </div>
+
+          <Dialog open={driverDialogOpen} onOpenChange={setDriverDialogOpen}>
+            <DialogContent>
+              <DialogHeader><DialogTitle>{editingDriver ? "Sofor szerkesztese" : "Uj sofor hozzaadasa"}</DialogTitle></DialogHeader>
+              <div className="space-y-3">
+                <div><Label>Nev</Label><Input value={driverForm.name} onChange={e => setDriverForm({...driverForm, name: e.target.value})} data-testid="input-driver-name" /></div>
+                <div><Label>Alkalmazotti szam</Label><Input value={driverForm.employeeId} onChange={e => setDriverForm({...driverForm, employeeId: e.target.value})} /></div>
+              </div>
+              <Button onClick={() => saveDriverMutation.mutate()} disabled={saveDriverMutation.isPending || !driverForm.name} className="mt-2" data-testid="button-save-driver">
+                {saveDriverMutation.isPending ? "Mentes..." : "Mentes"}
+              </Button>
+            </DialogContent>
+          </Dialog>
 
           {driversLoading ? (
             <div className="space-y-2">{[1,2,3].map(i => <Skeleton key={i} className="h-14 w-full" />)}</div>
@@ -175,6 +218,9 @@ export default function FleetManagementPage() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
+                      <Button size="icon" variant="ghost" onClick={() => openDriverDialog(driver)} data-testid={`button-edit-driver-${driver.id}`}>
+                        <Pencil className="w-4 h-4" />
+                      </Button>
                       <Switch checked={driver.active} onCheckedChange={(c) => toggleDriverMutation.mutate({ id: driver.id, active: c })} />
                       <Button size="icon" variant="ghost" onClick={() => deleteDriverMutation.mutate(driver.id)}>
                         <Trash2 className="w-4 h-4" />
