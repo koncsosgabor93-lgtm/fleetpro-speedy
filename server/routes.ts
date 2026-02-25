@@ -8,6 +8,16 @@ import {
   insertNavInvoiceItemSchema,
 } from "@shared/schema";
 
+function getDateFromWeek(year: number, week: number, dayOfWeek: number): Date {
+  const jan4 = new Date(year, 0, 4);
+  const jan4Day = jan4.getDay() || 7;
+  const mondayOfWeek1 = new Date(jan4);
+  mondayOfWeek1.setDate(jan4.getDate() - jan4Day + 1);
+  const target = new Date(mondayOfWeek1);
+  target.setDate(mondayOfWeek1.getDate() + (week - 1) * 7 + dayOfWeek);
+  return target;
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -76,15 +86,59 @@ export async function registerRoutes(
   });
   app.post("/api/weekly-schedules/batch", requireAuth, async (req, res) => {
     const items = req.body.items as any[];
+    const deleteIds = req.body.deleteIds as number[] | undefined;
     const results = [];
+
+    if (deleteIds && deleteIds.length > 0) {
+      for (const id of deleteIds) {
+        await storage.deleteWeeklySchedule(id);
+      }
+    }
+
     for (const item of items) {
       const data = insertWeeklyScheduleSchema.parse(item);
-      results.push(await storage.upsertWeeklySchedule(data));
+      if (item.existingId) {
+        const updated = await storage.updateWeeklySchedule(item.existingId, data);
+        if (updated) results.push(updated);
+      } else {
+        results.push(await storage.upsertWeeklySchedule(data));
+      }
     }
+
     const user = req.user as any;
     await storage.createActivityLog({ userId: user.id, username: user.username, action: "Heti beosztás módosítva (batch)", entityType: "schedule", details: `${items.length} bejegyzes` });
+
+    const trucks = await storage.getTrucks();
+    for (const schedule of results) {
+      if (!schedule.destination && !schedule.driverName) continue;
+      const truck = trucks.find(t => t.id === schedule.truckId);
+      if (!truck) continue;
+
+      const dateOfEntry = getDateFromWeek(schedule.year, schedule.weekNumber, schedule.dayOfWeek);
+      const month = dateOfEntry.getMonth() + 1;
+      const day = dateOfEntry.getDate();
+
+      await storage.upsertTripLog({
+        truckId: schedule.truckId,
+        year: schedule.year,
+        month,
+        day,
+        location: schedule.destination || null,
+        driverName: schedule.driverName || null,
+        freightCharge: schedule.freightPrice ? Math.round(Number(schedule.freightPrice)) : null,
+        notes: schedule.notes || null,
+      });
+    }
+
     res.json(results);
   });
+
+  app.patch("/api/weekly-schedules/:id", requireAuth, async (req, res) => {
+    const updated = await storage.updateWeeklySchedule(Number(req.params.id), req.body);
+    if (!updated) return res.status(404).json({ message: "Nem talalhato" });
+    res.json(updated);
+  });
+
   app.delete("/api/weekly-schedules/:id", requireAuth, async (req, res) => {
     await storage.deleteWeeklySchedule(Number(req.params.id));
     res.json({ success: true });

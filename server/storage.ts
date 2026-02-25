@@ -31,6 +31,7 @@ export interface IStorage {
 
   getWeeklySchedules(year: number, weekNumber: number): Promise<WeeklySchedule[]>;
   upsertWeeklySchedule(schedule: InsertWeeklySchedule): Promise<WeeklySchedule>;
+  updateWeeklySchedule(id: number, data: Partial<InsertWeeklySchedule>): Promise<WeeklySchedule | undefined>;
   deleteWeeklySchedule(id: number): Promise<void>;
 
   getTripLogs(truckId: number, year: number, month: number): Promise<TripLog[]>;
@@ -123,6 +124,10 @@ export class DatabaseStorage implements IStorage {
   async upsertWeeklySchedule(schedule: InsertWeeklySchedule) {
     const [created] = await db.insert(weeklySchedules).values(schedule).returning();
     return created;
+  }
+  async updateWeeklySchedule(id: number, data: Partial<InsertWeeklySchedule>) {
+    const [updated] = await db.update(weeklySchedules).set(data).where(eq(weeklySchedules.id, id)).returning();
+    return updated;
   }
   async deleteWeeklySchedule(id: number) {
     await db.delete(weeklySchedules).where(eq(weeklySchedules.id, id));

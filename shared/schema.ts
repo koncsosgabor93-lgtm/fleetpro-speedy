@@ -37,6 +37,7 @@ export const weeklySchedules = pgTable("weekly_schedules", {
   weekNumber: integer("week_number").notNull(),
   truckId: integer("truck_id").notNull(),
   dayOfWeek: integer("day_of_week").notNull(),
+  rowIndex: integer("row_index").notNull().default(0),
   driverName: text("driver_name"),
   destination: text("destination"),
   freightPrice: numeric("freight_price"),
