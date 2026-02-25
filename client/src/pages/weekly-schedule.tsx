@@ -281,21 +281,45 @@ export default function WeeklySchedulePage() {
 
   const activeTrucks = (trucks?.filter((t) => t.active) || []).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
+  type ScheduleRow = { type: "truck"; truck: Truck } | { type: "info" };
+  const infoSortOrder = useMemo(() => {
+    const stored = localStorage.getItem("fleetpro-info-sort-order");
+    return stored !== null ? Number(stored) : -1;
+  }, [trucks]);
+
+  const scheduleRows = useMemo((): ScheduleRow[] => {
+    const items: { sort: number; row: ScheduleRow }[] = activeTrucks.map((t) => ({
+      sort: t.sortOrder ?? 0,
+      row: { type: "truck" as const, truck: t },
+    }));
+    items.push({ sort: infoSortOrder, row: { type: "info" as const } });
+    items.sort((a, b) => a.sort - b.sort);
+    return items.map((i) => i.row);
+  }, [activeTrucks, infoSortOrder]);
+
   const reorderMutation = useMutation({
     mutationFn: async (order: number[]) => {
-      await apiRequest("POST", "/api/trucks/reorder", { order });
+      const infoIdx = order.indexOf(0);
+      if (infoIdx !== -1) {
+        localStorage.setItem("fleetpro-info-sort-order", String(infoIdx));
+      }
+      const truckOrder = order.filter((id) => id !== 0);
+      if (truckOrder.length > 0) {
+        await apiRequest("POST", "/api/trucks/reorder", { order: truckOrder });
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/trucks"] });
     },
   });
 
-  const moveTruck = (index: number, direction: "up" | "down") => {
+  const moveRow = (index: number, direction: "up" | "down") => {
     const newIndex = direction === "up" ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= activeTrucks.length) return;
-    const reordered = [...activeTrucks];
+    if (newIndex < 0 || newIndex >= scheduleRows.length) return;
+    const reordered = [...scheduleRows];
     [reordered[index], reordered[newIndex]] = [reordered[newIndex], reordered[index]];
-    reorderMutation.mutate(reordered.map((t) => t.id));
+    const order = reordered.map((r) => (r.type === "truck" ? r.truck.id : 0));
+    reorderMutation.mutate(order);
   };
 
   const containerClasses = isFullscreen
@@ -376,27 +400,54 @@ export default function WeeklySchedulePage() {
               </tr>
             </thead>
             <tbody>
-              <tr className="bg-amber-50 dark:bg-amber-950/30">
-                <td className="sticky left-0 z-10 px-2 py-2 border-b-2 border-r-2 border-border align-middle min-w-[150px] bg-amber-100 dark:bg-amber-900/40">
-                  <div className="font-bold text-xs text-amber-800 dark:text-amber-200 uppercase tracking-wider">
-                    Info / Megjegyzes
-                  </div>
-                </td>
-                {DAYS.map((_, dayIdx) => (
-                  <td key={dayIdx} className="px-1 py-1 border-b-2 border-r border-border align-top last:border-r-0">
-                    <Textarea
-                      placeholder="Info..."
-                      value={getInfoText(dayIdx)}
-                      onChange={(e) => setInfoRow((prev) => ({ ...prev, [dayIdx]: e.target.value }))}
-                      className="text-xs min-h-[36px] max-h-[80px] px-1.5 py-1 resize-y border-dashed bg-transparent"
-                      data-testid={`textarea-info-${dayIdx}`}
-                    />
-                  </td>
-                ))}
-              </tr>
-              {activeTrucks.map((truck, truckIdx) => {
+              {scheduleRows.map((scheduleRow, rowIdx) => {
+                if (scheduleRow.type === "info") {
+                  return (
+                    <tr key="info-row" className="bg-amber-50 dark:bg-amber-950/30">
+                      <td className="sticky left-0 z-10 px-2 py-2 border-b border-r-2 border-border align-middle min-w-[150px] bg-amber-100 dark:bg-amber-900/40">
+                        <div className="flex items-start justify-between gap-1">
+                          <div className="font-bold text-xs text-amber-800 dark:text-amber-200 uppercase tracking-wider">
+                            Info / Megj.
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => moveRow(rowIdx, "up")}
+                              disabled={rowIdx === 0 || reorderMutation.isPending}
+                              className="w-5 h-5 rounded flex items-center justify-center hover:bg-amber-200 dark:hover:bg-amber-800 disabled:opacity-25 transition-colors"
+                              data-testid="button-info-up"
+                            >
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => moveRow(rowIdx, "down")}
+                              disabled={rowIdx === scheduleRows.length - 1 || reorderMutation.isPending}
+                              className="w-5 h-5 rounded flex items-center justify-center hover:bg-amber-200 dark:hover:bg-amber-800 disabled:opacity-25 transition-colors"
+                              data-testid="button-info-down"
+                            >
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </td>
+                      {DAYS.map((_, dayIdx) => (
+                        <td key={dayIdx} className="px-1 py-1 border-b border-r border-border align-top last:border-r-0">
+                          <Textarea
+                            placeholder="Info..."
+                            value={getInfoText(dayIdx)}
+                            onChange={(e) => setInfoRow((prev) => ({ ...prev, [dayIdx]: e.target.value }))}
+                            className="text-xs min-h-[36px] max-h-[80px] px-1.5 py-1 resize-y border-dashed bg-transparent"
+                            data-testid={`textarea-info-${dayIdx}`}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                }
+                const truck = scheduleRow.truck;
                 const noteVal = truckNotes[truck.id] !== undefined ? truckNotes[truck.id] : (truck as any).weeklyNotes || "";
-                const isOdd = truckIdx % 2 !== 0;
+                const isOdd = rowIdx % 2 !== 0;
                 return (
                   <tr key={truck.id} className={isOdd ? "bg-muted/40" : ""}>
                     <td className={`sticky left-0 z-10 px-2 py-2 border-b border-r-2 border-border align-top min-w-[150px] ${isOdd ? "bg-muted/60" : "bg-card"}`}>
@@ -412,8 +463,8 @@ export default function WeeklySchedulePage() {
                         <div className="flex flex-col gap-0.5">
                           <button
                             type="button"
-                            onClick={() => moveTruck(truckIdx, "up")}
-                            disabled={truckIdx === 0 || reorderMutation.isPending}
+                            onClick={() => moveRow(rowIdx, "up")}
+                            disabled={rowIdx === 0 || reorderMutation.isPending}
                             className="w-5 h-5 rounded flex items-center justify-center hover:bg-muted disabled:opacity-25 transition-colors"
                             data-testid={`button-truck-up-${truck.id}`}
                           >
@@ -421,8 +472,8 @@ export default function WeeklySchedulePage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => moveTruck(truckIdx, "down")}
-                            disabled={truckIdx === activeTrucks.length - 1 || reorderMutation.isPending}
+                            onClick={() => moveRow(rowIdx, "down")}
+                            disabled={rowIdx === scheduleRows.length - 1 || reorderMutation.isPending}
                             className="w-5 h-5 rounded flex items-center justify-center hover:bg-muted disabled:opacity-25 transition-colors"
                             data-testid={`button-truck-down-${truck.id}`}
                           >
