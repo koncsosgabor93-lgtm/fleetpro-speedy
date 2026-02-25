@@ -46,6 +46,23 @@ function getWeekNumber(d: Date): number {
   return Math.ceil((((date.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
 }
 
+function getMondayOfWeek(year: number, week: number): Date {
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const dayOfWeek = jan4.getUTCDay() || 7;
+  const monday = new Date(jan4);
+  monday.setUTCDate(jan4.getUTCDate() - dayOfWeek + 1 + (week - 1) * 7);
+  return monday;
+}
+
+function getWeekDates(year: number, week: number): string[] {
+  const monday = getMondayOfWeek(year, week);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setUTCDate(monday.getUTCDate() + i);
+    return String(d.getUTCDate()).padStart(2, "0");
+  });
+}
+
 interface RowEntry {
   rowIndex: number;
   driverName: string;
@@ -311,11 +328,14 @@ export default function WeeklySchedulePage() {
                 <th className="sticky left-0 z-20 bg-foreground/10 dark:bg-foreground/15 px-2 py-2.5 text-left font-bold border-b-2 border-r-2 border-border min-w-[150px] text-foreground">
                   Rendszam / Info
                 </th>
-                {DAYS.map((day, i) => (
-                  <th key={i} className="px-2 py-2.5 text-center font-bold border-b-2 border-r border-border min-w-[170px] bg-foreground/10 dark:bg-foreground/15 text-foreground last:border-r-0">
-                    {day}
-                  </th>
-                ))}
+                {(() => {
+                  const dates = getWeekDates(year, week);
+                  return DAYS.map((day, i) => (
+                    <th key={i} className="px-2 py-2.5 text-center font-bold border-b-2 border-r border-border min-w-[170px] bg-foreground/10 dark:bg-foreground/15 text-foreground last:border-r-0">
+                      {dates[i]} {day}
+                    </th>
+                  ));
+                })()}
               </tr>
             </thead>
             <tbody>
