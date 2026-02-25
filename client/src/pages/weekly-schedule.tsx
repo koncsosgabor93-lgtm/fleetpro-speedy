@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from "react";
+import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { Card, CardContent } from "@/components/ui/card";
@@ -201,6 +201,17 @@ export default function WeeklySchedulePage() {
     if (infoRowDirty) return true;
     return Object.values(localEdits).some((rows) => rows.some((r) => r.dirty || r.isNew));
   }, [localEdits, deletedIds, infoRowDirty]);
+
+  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
+    if (hasChanges) {
+      autoSaveTimer.current = setTimeout(() => {
+        saveMutation.mutate();
+      }, 3000);
+    }
+    return () => { if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current); };
+  }, [hasChanges, localEdits, deletedIds, infoRowDirty]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
