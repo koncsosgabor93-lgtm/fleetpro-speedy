@@ -115,6 +115,15 @@ export default function WeeklySchedulePage() {
 
   const [localEdits, setLocalEdits] = useState<Record<string, RowEntry[]>>({});
   const [deletedIds, setDeletedIds] = useState<number[]>([]);
+  const [infoRow, setInfoRow] = useState<Record<number, string>>({});
+
+  const getInfoText = useCallback((day: number): string => {
+    if (infoRow[day] !== undefined) return infoRow[day];
+    const existing = (schedules || []).find((s) => s.truckId === 0 && s.dayOfWeek === day);
+    return existing?.destination || "";
+  }, [schedules, infoRow]);
+
+  const infoRowDirty = useMemo(() => Object.keys(infoRow).length > 0, [infoRow]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -183,8 +192,9 @@ export default function WeeklySchedulePage() {
 
   const hasChanges = useMemo(() => {
     if (deletedIds.length > 0) return true;
+    if (infoRowDirty) return true;
     return Object.values(localEdits).some((rows) => rows.some((r) => r.dirty || r.isNew));
-  }, [localEdits, deletedIds]);
+  }, [localEdits, deletedIds, infoRowDirty]);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -213,6 +223,27 @@ export default function WeeklySchedulePage() {
           });
         }
       }
+      for (const [dayStr, text] of Object.entries(infoRow)) {
+        const dayOfWeek = Number(dayStr);
+        const existing = (schedules || []).find((s) => s.truckId === 0 && s.dayOfWeek === dayOfWeek);
+        items.push({
+          existingId: existing?.id || undefined,
+          year,
+          weekNumber: week,
+          truckId: 0,
+          dayOfWeek,
+          rowIndex: 0,
+          driverName: null,
+          destination: text || null,
+          freightPrice: null,
+          currency: "EUR",
+          notes: null,
+          sentNumber: null,
+          cellColor: null,
+          isVacation: false,
+          isSick: false,
+        });
+      }
       const notesUpdates = Object.entries(truckNotes).filter(([, v]) => v !== undefined);
       if (notesUpdates.length > 0) {
         for (const [truckIdStr, note] of notesUpdates) {
@@ -225,6 +256,7 @@ export default function WeeklySchedulePage() {
       setLocalEdits({});
       setDeletedIds([]);
       setTruckNotes({});
+      setInfoRow({});
       queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("/api/weekly-schedules") });
       queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("/api/trip-logs") });
       queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("/api/trucks") });
@@ -237,12 +269,14 @@ export default function WeeklySchedulePage() {
     setLocalEdits({});
     setDeletedIds([]);
     setTruckNotes({});
+    setInfoRow({});
   };
   const nextWeek = () => {
     if (week >= 52) { setYear((y) => y + 1); setWeek(1); } else setWeek((w) => w + 1);
     setLocalEdits({});
     setDeletedIds([]);
     setTruckNotes({});
+    setInfoRow({});
   };
 
   const activeTrucks = (trucks?.filter((t) => t.active) || []).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
@@ -342,6 +376,24 @@ export default function WeeklySchedulePage() {
               </tr>
             </thead>
             <tbody>
+              <tr className="bg-amber-50 dark:bg-amber-950/30">
+                <td className="sticky left-0 z-10 px-2 py-2 border-b-2 border-r-2 border-border align-middle min-w-[150px] bg-amber-100 dark:bg-amber-900/40">
+                  <div className="font-bold text-xs text-amber-800 dark:text-amber-200 uppercase tracking-wider">
+                    Info / Megjegyzes
+                  </div>
+                </td>
+                {DAYS.map((_, dayIdx) => (
+                  <td key={dayIdx} className="px-1 py-1 border-b-2 border-r border-border align-top last:border-r-0">
+                    <Textarea
+                      placeholder="Info..."
+                      value={getInfoText(dayIdx)}
+                      onChange={(e) => setInfoRow((prev) => ({ ...prev, [dayIdx]: e.target.value }))}
+                      className="text-xs min-h-[36px] max-h-[80px] px-1.5 py-1 resize-y border-dashed bg-transparent"
+                      data-testid={`textarea-info-${dayIdx}`}
+                    />
+                  </td>
+                ))}
+              </tr>
               {activeTrucks.map((truck, truckIdx) => {
                 const noteVal = truckNotes[truck.id] !== undefined ? truckNotes[truck.id] : (truck as any).weeklyNotes || "";
                 const isOdd = truckIdx % 2 !== 0;
