@@ -361,12 +361,10 @@ export default function WeeklySchedulePage() {
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </Button>
-          {hasChanges && (
-            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} data-testid="button-save-schedule" size="sm">
-              <Save className="w-4 h-4 mr-1" />
-              {saveMutation.isPending ? "Mentes..." : "Mentes"}
-            </Button>
-          )}
+          <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !hasChanges} data-testid="button-save-schedule" size="sm">
+            <Save className="w-4 h-4 mr-1" />
+            {saveMutation.isPending ? "Mentes..." : "Mentes"}
+          </Button>
         </div>
       </div>
 
