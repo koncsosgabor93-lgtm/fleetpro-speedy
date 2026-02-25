@@ -305,11 +305,11 @@ export default function WeeklySchedulePage() {
                 return (
                   <tr key={truck.id} className={truckIdx % 2 === 0 ? "" : "bg-muted/30"}>
                     <td className="sticky left-0 z-10 bg-card px-2 py-2 border-b border-r border-border align-top min-w-[140px]">
-                      <div className={`font-mono font-bold text-sm ${truckIdx % 2 !== 0 ? "bg-muted/30" : "bg-card"}`}>
+                      <div className={`font-mono font-extrabold text-base tracking-wide ${truckIdx % 2 !== 0 ? "bg-muted/30" : "bg-card"}`}>
                         {truck.licensePlate}
                       </div>
                       {truck.trailerPlate && (
-                        <div className="text-[11px] text-muted-foreground font-mono">{truck.trailerPlate}</div>
+                        <div className="text-xs text-muted-foreground font-mono font-semibold">{truck.trailerPlate}</div>
                       )}
                       <Textarea
                         placeholder="Megjegyzes..."
