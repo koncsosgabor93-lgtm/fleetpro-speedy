@@ -49,6 +49,15 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  app.post("/api/trucks/reorder", requireAuth, async (req, res) => {
+    const { order } = req.body as { order: number[] };
+    if (!Array.isArray(order)) return res.status(400).json({ message: "order array required" });
+    for (let i = 0; i < order.length; i++) {
+      await storage.updateTruck(order[i], { sortOrder: i });
+    }
+    res.json({ success: true });
+  });
+
   app.get("/api/drivers", requireAuth, async (_req, res) => {
     const drivers = await storage.getDrivers();
     res.json(drivers);

@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ChevronLeft, ChevronRight, Save, Plus, X, CalendarDays, Maximize2, Minimize2, Palette } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, Save, Plus, X, CalendarDays, Maximize2, Minimize2, Palette } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import type { Truck, WeeklySchedule } from "@shared/schema";
@@ -225,7 +225,24 @@ export default function WeeklySchedulePage() {
     setTruckNotes({});
   };
 
-  const activeTrucks = trucks?.filter((t) => t.active) || [];
+  const activeTrucks = (trucks?.filter((t) => t.active) || []).sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+
+  const reorderMutation = useMutation({
+    mutationFn: async (order: number[]) => {
+      await apiRequest("POST", "/api/trucks/reorder", { order });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/trucks"] });
+    },
+  });
+
+  const moveTruck = (index: number, direction: "up" | "down") => {
+    const newIndex = direction === "up" ? index - 1 : index + 1;
+    if (newIndex < 0 || newIndex >= activeTrucks.length) return;
+    const reordered = [...activeTrucks];
+    [reordered[index], reordered[newIndex]] = [reordered[newIndex], reordered[index]];
+    reorderMutation.mutate(reordered.map((t) => t.id));
+  };
 
   const containerClasses = isFullscreen
     ? "fixed inset-0 z-50 bg-background overflow-auto p-3 space-y-2"
@@ -308,12 +325,36 @@ export default function WeeklySchedulePage() {
                 return (
                   <tr key={truck.id} className={isOdd ? "bg-muted/40" : ""}>
                     <td className={`sticky left-0 z-10 px-2 py-2 border-b border-r-2 border-border align-top min-w-[150px] ${isOdd ? "bg-muted/60" : "bg-card"}`}>
-                      <div className="font-mono font-extrabold text-base tracking-wide text-foreground">
-                        {truck.licensePlate}
+                      <div className="flex items-start justify-between gap-1">
+                        <div>
+                          <div className="font-mono font-extrabold text-base tracking-wide text-foreground">
+                            {truck.licensePlate}
+                          </div>
+                          {truck.trailerPlate && (
+                            <div className="text-xs text-muted-foreground font-mono font-semibold">{truck.trailerPlate}</div>
+                          )}
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => moveTruck(truckIdx, "up")}
+                            disabled={truckIdx === 0 || reorderMutation.isPending}
+                            className="w-5 h-5 rounded flex items-center justify-center hover:bg-muted disabled:opacity-25 transition-colors"
+                            data-testid={`button-truck-up-${truck.id}`}
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveTruck(truckIdx, "down")}
+                            disabled={truckIdx === activeTrucks.length - 1 || reorderMutation.isPending}
+                            className="w-5 h-5 rounded flex items-center justify-center hover:bg-muted disabled:opacity-25 transition-colors"
+                            data-testid={`button-truck-down-${truck.id}`}
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      {truck.trailerPlate && (
-                        <div className="text-xs text-muted-foreground font-mono font-semibold">{truck.trailerPlate}</div>
-                      )}
                       <Textarea
                         placeholder="Megjegyzes..."
                         value={noteVal}
