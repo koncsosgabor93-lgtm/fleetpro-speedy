@@ -576,7 +576,7 @@ export default function WeeklySchedulePage() {
                                     onValueChange={(v) => updateRow(truck.id, dayIdx, rIdx, "driverName", v === "__empty__" ? "" : v)}
                                   >
                                     <SelectTrigger
-                                      className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 text-muted-foreground"
+                                      className="h-6 text-xs px-1 border-0 bg-transparent focus-visible:ring-1 font-semibold text-foreground"
                                       data-testid={`select-driver-${truck.id}-${dayIdx}-${rIdx}`}
                                     >
                                       <SelectValue placeholder="Sofor" />
